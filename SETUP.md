@@ -1,0 +1,107 @@
+# IronRank Supabase Setup
+
+## 1. Create a Supabase project
+
+1. Open Supabase and create a new project.
+2. Save the project URL and anonymous/publishable key. Never publish a service-role key.
+3. In **Project Settings → API**, copy:
+   - Project URL
+   - `anon` / publishable key
+
+## 2. Run the database schema
+
+1. Open **SQL Editor** in Supabase.
+2. Open `supabase/schema.sql` from this project.
+3. Run the complete SQL file.
+4. Confirm these tables exist:
+   - `public.profiles`
+   - `public.lift_logs`
+
+The SQL enables Row-Level Security:
+
+- Anyone can read public profile rows for the leaderboard.
+- Authenticated users can insert/update/delete only their own profile.
+- Authenticated users can read/insert/update/delete only their own lift logs.
+
+## 3. Configure authentication
+
+In **Authentication → Providers → Email**, enable email/password sign-in.
+
+For local testing, add the local origin in **Authentication → URL Configuration**:
+
+- `http://localhost:5500`
+- `http://127.0.0.1:5500`
+
+Add the final production origin when deployed.
+
+For hosted static builds, configure redirects in the provider settings as needed.
+
+## 4. Configure browser environment variables
+
+This is a static frontend. Browser-safe configuration should come from `config.js`, a build-time generated file, or a hosting environment variable inserted into the build.
+
+Create `config.js` locally:
+
+```js
+window.IRONRANK_CONFIG = {
+  SUPABASE_URL: 'https://YOUR-PROJECT.supabase.co',
+  SUPABASE_ANON_KEY: 'YOUR-PUBLISHABLE-OR-ANON-KEY'
+};
+```
+
+Add `config.js` before `app.js` in `index.html`:
+
+```html
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="app.js"></script>
+```
+
+Alternative environment names supported by the app configuration:
+
+```text
+SUPABASE_URL
+SUPABASE_ANON_KEY
+```
+
+For static hosting, use your platform's environment mechanism and inject those values into `config.js` at build/deploy time.
+
+Do not put a Supabase service-role key, database password, or secret key in `config.js`, `app.js`, HTML, or client-side environment variables.
+
+## 5. Protect credentials
+
+The Supabase anon/publishable key is public by design. Database access is protected by RLS policies and authentication.
+
+Add `config.js` to `.gitignore` if it contains a project-specific public key or is generated locally.
+
+Example:
+
+```text
+config.js
+```
+
+## 6. Run locally
+
+Serve the project through a local HTTP server; do not open `file://` pages for auth reliably.
+
+```bash
+python -m http.server 5500
+```
+
+Open:
+
+```text
+http://localhost:5500
+```
+
+Without a Supabase URL/key, visitors remain in Demo Mode and use browser-local profile storage.
+
+## 7. Test
+
+1. Sign up with an email and password.
+2. Confirm email only if Supabase email confirmation is enabled.
+3. Sign in.
+4. Enter lifts and save.
+5. Confirm the profile and lift log appear in Supabase.
+6. Open a second browser/session and confirm public leaderboard profiles are visible.
+7. Confirm a signed-in user cannot update another user's profile or lift log.

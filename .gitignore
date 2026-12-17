@@ -1,0 +1,24 @@
+# Secrets and local environment files
+.env
+.env.local
+.env.*
+!.env.example
+config.local.js
+*-secret.*
+
+# Dependencies
+node_modules/
+
+# Logs and temporary files
+*.log
+*.tmp
+*.temp
+.cache/
+
+# Supabase local secrets
+supabase/.temp/
+
+# OS/editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
