@@ -73,7 +73,13 @@
 
   function initSupabase() {
     const { url, anonKey } = getSupabaseConfig();
-    if (!url || !anonKey || !window.supabase?.createClient) {
+    if (!window.supabase?.createClient) {
+      console.error('[IronRank] Supabase SDK failed to load. Check the CDN script in index.html.');
+      authUser = null;
+      return null;
+    }
+    if (!url || !anonKey) {
+      console.error('[IronRank] Supabase URL or anon/publishable key is missing. Check config.js.');
       authUser = null;
       return null;
     }
@@ -974,15 +980,22 @@
     const email = emailInput.value.trim().toLowerCase();
     const password = passwordInput.value;
 
-    if (!email || !password) {
+    if (!email || !password.trim()) {
       status.textContent = 'Enter your email and password.';
       (email ? passwordInput : emailInput).focus();
+      return;
+    }
+    if (password.trim().length < 8) {
+      status.textContent = 'Password must be at least 8 characters.';
+      passwordInput.focus();
       return;
     }
 
     emailInput.value = email;
     passwordInput.setAttribute('autocomplete', 'current-password');
     button.disabled = true;
+    button.querySelector('.auth-submit-label').textContent = 'Signing in…';
+    button.classList.add('loading');
     status.textContent = 'Signing in…';
 
     try {
@@ -997,6 +1010,8 @@
       status.textContent = normalizeAuthError(error);
     } finally {
       button.disabled = false;
+      button.classList.remove('loading');
+      button.querySelector('.auth-submit-label').textContent = 'Sign In';
     }
   }
 
@@ -1012,9 +1027,9 @@
     const email = emailInput.value.trim().toLowerCase();
     const password = passwordInput.value;
 
-    if (!email || password.length < 12) {
-      status.textContent = password.length < 12
-        ? 'Use a password with at least 12 characters.'
+    if (!email || password.trim().length < 8) {
+      status.textContent = password.trim().length < 8
+        ? 'Password must be at least 8 characters.'
         : 'Enter your email address.';
       (email ? passwordInput : emailInput).focus();
       return;
@@ -1023,6 +1038,8 @@
     emailInput.value = email;
     passwordInput.setAttribute('autocomplete', 'new-password');
     status.textContent = 'Creating account…';
+    const signUpButton = document.getElementById('authSignUpBtn');
+    signUpButton.disabled = true;
 
     try {
       const { data, error } = await supabase.auth.signUp({
@@ -1041,6 +1058,8 @@
       }
     } catch (error) {
       status.textContent = normalizeAuthError(error);
+    } finally {
+      signUpButton.disabled = false;
     }
   }
 
@@ -1051,6 +1070,10 @@
     }
 
     const status = document.getElementById('authStatus');
+    const button = provider === 'google'
+      ? document.getElementById('googleSignInBtn')
+      : document.getElementById('facebookSignInBtn');
+    button.disabled = true;
     status.textContent = `Connecting to ${provider === 'google' ? 'Google' : 'Facebook'}…`;
 
     try {
@@ -1062,6 +1085,8 @@
       if (error) throw error;
     } catch (error) {
       status.textContent = normalizeAuthError(error);
+    } finally {
+      button.disabled = false;
     }
   }
 

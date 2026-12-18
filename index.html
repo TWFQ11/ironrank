@@ -406,18 +406,10 @@
       <button type="button" class="dialog-close" id="authCloseBtn" aria-label="Close sign-in dialog">×</button>
     </div>
 
-    <div class="oauth-actions">
-      <button type="button" class="oauth-btn oauth-google" id="googleSignInBtn">
-        <span class="oauth-icon" aria-hidden="true">G</span>
-        Continue with Google
-      </button>
-      <button type="button" class="oauth-btn oauth-facebook" id="facebookSignInBtn">
-        <span class="oauth-icon" aria-hidden="true">f</span>
-        Continue with Facebook
-      </button>
-    </div>
-
     <form id="authForm" class="auth-form">
+      <div class="email-auth-heading">
+        <span>Email &amp; password</span>
+      </div>
       <label class="field" for="authEmail">
         <span class="field-label">EMAIL</span>
         <div class="input-wrap">
@@ -427,7 +419,8 @@
       <label class="field password-field" for="authPassword">
         <span class="field-label">PASSWORD</span>
         <div class="input-wrap password-input-wrap">
-          <input type="password" id="authPassword" name="password" autocomplete="new-password" minlength="12" maxlength="128" required placeholder="12+ characters">
+          <input type="password" id="authPassword" name="password" autocomplete="new-password" minlength="8" maxlength="128" required placeholder="8+ characters" aria-describedby="passwordHint">
+          <span class="password-hint" id="passwordHint">Use at least 8 characters</span>
           <button type="button" class="password-toggle" id="passwordToggle" aria-label="Show password" aria-pressed="false">
             <svg class="eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-5 9.5-5 9.5 5 9.5 5-3.5 5-9.5 5-9.5-5-9.5-5Z"/><circle cx="12" cy="12" r="2.5"/></svg>
             <svg class="eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 7.2A11.2 11.2 0 0 1 12 7c6 0 9.5 5 9.5 5a14 14 0 0 1-2.1 2.5M6.2 9.1A14 14 0 0 0 2.5 12s3.5 5 9.5 5c1.1 0 2.1-.2 3-.4"/></svg>
@@ -436,10 +429,25 @@
       </label>
       <p class="auth-status" id="authStatus" role="status" aria-live="polite"></p>
       <div class="auth-actions">
-        <button type="submit" class="btn btn-primary" id="authSignInBtn">Sign In</button>
+        <button type="submit" class="btn btn-primary" id="authSignInBtn">
+          <span class="auth-submit-label">Sign In</span>
+          <span class="auth-spinner" aria-hidden="true"></span>
+        </button>
         <button type="button" class="btn btn-secondary" id="authSignUpBtn">Create Account</button>
       </div>
     </form>
+
+    <div class="oauth-divider"><span>Optional social sign-in</span></div>
+    <div class="oauth-actions oauth-secondary">
+      <button type="button" class="oauth-btn oauth-google" id="googleSignInBtn">
+        <span class="oauth-icon" aria-hidden="true">G</span>
+        Continue with Google
+      </button>
+      <button type="button" class="oauth-btn oauth-facebook" id="facebookSignInBtn">
+        <span class="oauth-icon" aria-hidden="true">f</span>
+        Continue with Facebook
+      </button>
+    </div>
   </dialog>
 
   <footer class="site-footer">
