@@ -31,18 +31,7 @@
   const LIFT_KEYS = ['bench', 'squat', 'deadlift', 'ohp'];
 
   // Seed demo leaderboard (overall scores)
-  const SEED = [
-    { name: 'Viktor K.',  sex: 'male',   bw: 92,  bench: 170, squat: 250, deadlift: 300, ohp: 110 },
-    { name: 'Mara S.',    sex: 'female', bw: 68,  bench: 85,  squat: 145, deadlift: 175, ohp: 55  },
-    { name: 'Darius R.',  sex: 'male',   bw: 84,  bench: 130, squat: 190, deadlift: 230, ohp: 85  },
-    { name: 'Jin Park',   sex: 'male',   bw: 75,  bench: 115, squat: 165, deadlift: 205, ohp: 75  },
-    { name: 'Elena V.',   sex: 'female', bw: 60,  bench: 62,  squat: 110, deadlift: 140, ohp: 42  },
-    { name: 'Samir H.',   sex: 'male',   bw: 88,  bench: 100, squat: 150, deadlift: 185, ohp: 65  },
-    { name: 'Leo M.',     sex: 'male',   bw: 78,  bench: 80,  squat: 120, deadlift: 150, ohp: 52  },
-    { name: 'Tara N.',    sex: 'female', bw: 72,  bench: 50,  squat: 90,  deadlift: 115, ohp: 35  },
-    { name: 'Owen B.',    sex: 'male',   bw: 95,  bench: 75,  squat: 110, deadlift: 140, ohp: 48  },
-    { name: 'Rico D.',    sex: 'male',   bw: 70,  bench: 55,  squat: 85,  deadlift: 105, ohp: 38  },
-  ];
+  // No fake or seeded lifters. The leaderboard is populated only by Supabase profiles.
 
   // ---------- STATE ----------
   const state = {
@@ -223,23 +212,9 @@
 
   // ---------- LEADERBOARD ----------
   function buildLeaderboard() {
-    const entries = SEED.map((p) => {
-      const input = { bodyweight: p.bw, bench: p.bench, squat: p.squat, deadlift: p.deadlift, ohp: p.ohp };
-      const r = computeResult(input, p.sex);
-      return {
-        name: p.name, sex: p.sex, bw: p.bw,
-        overall: r.overall, tier: r.tier.name, color: r.tier.color,
-        total: r.totalLifted, ratio: r.totalRatio,
-        lifts: { bench: p.bench, squat: p.squat, deadlift: p.deadlift, ohp: p.ohp },
-        isUser: false,
-      };
-    });
-
-    if (state.userEntry) entries.push(state.userEntry);
-
-    // Sort by overall desc, then total ratio
+    const entries = state.userEntry ? [state.userEntry] : [];
     entries.sort((a, b) => b.overall - a.overall || b.ratio - a.ratio);
-    entries.forEach((e, i) => { e.rank = i + 1; });
+    entries.forEach((entry, index) => { entry.rank = index + 1; });
     state.leaderboard = entries;
   }
 
@@ -290,7 +265,15 @@
     const el = document.getElementById(containerId);
     const rows = (typeof limit === 'number' ? list.slice(0, limit) : list);
     if (!rows.length) {
-      el.innerHTML = '<div class="empty-board">No lifters match this filter.</div>';
+      el.innerHTML = `
+        <div class="empty-board">
+          <div>
+            <p>No lifters ranked yet. Be the first to log your lifts!</p>
+            <button type="button" class="btn btn-primary empty-board-action" data-nav="calculator">Calculate My Rank</button>
+          </div>
+        </div>
+      `;
+      el.querySelector('[data-nav="calculator"]')?.addEventListener('click', () => showPage('calculator'));
       return;
     }
 
@@ -924,65 +907,186 @@
     });
   }
 
+  function normalizeAuthError(error) {
+    const message = String(error?.message || '').toLower
+      ? String(error?.message || '').toLowerCase()
+      : '';
+    if (message.includes('invalid login credentials')) return 'Email or password is incorrect.';
+    if (message.includes('email not confirmed')) return 'Please confirm your email before signing in.';
+    if (message.includes('rate limit')) return 'Too many attempts. Wait a moment and try again.';
+    if (message.includes('fetch') || message.includes('network')) return 'Network error. Check your connection and try again.';
+    if (message.includes('missing') || message.includes('supabase')) return 'Supabase is not configured correctly.';
+    return error?.message || 'Could not complete authentication. Please try again.';
+  }
+
+  async function applyAuthSession(session) {
+    authUser = session?.user || null;
+    setAuthUi();
+
+    if (!authUser) {
+      state.profile = null;
+      state.userEntry = null;
+      renderHistory();
+      await refreshLiveLeaderboard().catch(() => refreshBoards());
+      return;
+    }
+
+    await ensureProfileRow(authUser);
+    await loadAuthProfile().catch(() => {});
+    await loadSupabaseHistory().catch(() => {});
+    await refreshLiveLeaderboard().catch(() => refreshBoards());
+  }
+
+  async function ensureProfileRow(user) {
+    if (!supabase || !user) return;
+    const handle = sanitizeDisplayName(user.user_metadata?.display_name || user.email?.split('@')[0] || 'Iron Lifter');
+    const { error } = await supabase.from('profiles').upsert({
+      user_id: user.id,
+      display_name: handle,
+      sex: 'male',
+      preferred_unit: 'kg',
+      bodyweight_kg: 80,
+      bench_kg: 1,
+      squat_kg: 1,
+      deadlift_kg: 1,
+      ohp_kg: 1,
+      total_kg: 4,
+      relative_ratio: 0.05,
+      ironrank_score: 0,
+      tier: 'Iron',
+      verification_status: 'unverified',
+      updated_at: new Date().toISOString(),
+    }, { onConflict: 'user_id', ignoreDuplicates: true });
+    if (error && error.code !== '23505') throw error;
+  }
+
   async function handleAuthSubmit(event) {
     event.preventDefault();
     if (!supabase) {
-      document.getElementById('authStatus').textContent = 'Demo Mode: Supabase is not configured.';
+      document.getElementById('authStatus').textContent = 'Supabase is not configured. Demo Mode is still available.';
       return;
     }
 
-    const email = document.getElementById('authEmail').value.trim();
-    const password = document.getElementById('authPassword').value;
+    const emailInput = document.getElementById('authEmail');
+    const passwordInput = document.getElementById('authPassword');
     const status = document.getElementById('authStatus');
     const button = document.getElementById('authSignInBtn');
-    const passwordInput = document.getElementById('authPassword');
-    passwordInput.setAttribute('autocomplete', 'current-password');
-    button.disabled = true;
+    const email = emailInput.value.trim().toLowerCase();
+    const password = passwordInput.value;
 
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    button.disabled = false;
-    if (error) {
-      status.textContent = error.message;
+    if (!email || !password) {
+      status.textContent = 'Enter your email and password.';
+      (email ? passwordInput : emailInput).focus();
       return;
     }
 
-    authUser = data.user;
-    setAuthUi();
-    status.textContent = 'Signed in. Loading profile…';
-    await loadAuthProfile();
-    await loadSupabaseHistory();
-    await refreshLiveLeaderboard();
-    status.textContent = 'Signed in.';
+    emailInput.value = email;
+    passwordInput.setAttribute('autocomplete', 'current-password');
+    button.disabled = true;
+    status.textContent = 'Signing in…';
+
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+
+      await ensureProfileRow(data.user);
+      await applyAuthSession({ user: data.user, access_token: data.session?.access_token });
+      status.textContent = 'Signed in.';
+      document.getElementById('authDialog').close?.();
+    } catch (error) {
+      status.textContent = normalizeAuthError(error);
+    } finally {
+      button.disabled = false;
+    }
   }
 
   async function handleAuthSignUp() {
     if (!supabase) {
-      document.getElementById('authStatus').textContent = 'Demo Mode: Supabase is not configured.';
+      document.getElementById('authStatus').textContent = 'Supabase is not configured. Demo Mode is still available.';
       return;
     }
 
-    const email = document.getElementById('authEmail').value.trim();
+    const emailInput = document.getElementById('authEmail');
     const passwordInput = document.getElementById('authPassword');
-    const password = passwordInput.value;
-    passwordInput.setAttribute('autocomplete', 'new-password');
     const status = document.getElementById('authStatus');
-    const { error } = await supabase.auth.signUp({ email, password });
-    status.textContent = error ? error.message : 'Account created. Check email if confirmation is required.';
+    const email = emailInput.value.trim().toLowerCase();
+    const password = passwordInput.value;
+
+    if (!email || password.length < 12) {
+      status.textContent = password.length < 12
+        ? 'Use a password with at least 12 characters.'
+        : 'Enter your email address.';
+      (email ? passwordInput : emailInput).focus();
+      return;
+    }
+
+    emailInput.value = email;
+    passwordInput.setAttribute('autocomplete', 'new-password');
+    status.textContent = 'Creating account…';
+
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: { emailRedirectTo: window.location.origin + window.location.pathname },
+      });
+      if (error) throw error;
+
+      if (data.session) {
+        await applyAuthSession(data.session);
+        status.textContent = 'Account created and signed in.';
+        document.getElementById('authDialog').close?.();
+      } else {
+        status.textContent = 'Account created. Confirm the email we sent, then sign in.';
+      }
+    } catch (error) {
+      status.textContent = normalizeAuthError(error);
+    }
+  }
+
+  async function signInWithProvider(provider) {
+    if (!supabase) {
+      document.getElementById('authStatus').textContent = 'Supabase is not configured.';
+      return;
+    }
+
+    const status = document.getElementById('authStatus');
+    status.textContent = `Connecting to ${provider === 'google' ? 'Google' : 'Facebook'}…`;
+
+    try {
+      const redirectTo = window.location.origin + window.location.pathname;
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: { redirectTo },
+      });
+      if (error) throw error;
+    } catch (error) {
+      status.textContent = normalizeAuthError(error);
+    }
   }
 
   async function handleSignOut() {
-    if (supabase) await supabase.auth.signOut();
-    authUser = null;
+    const status = document.getElementById('authStatus');
+    try {
+      if (supabase) {
+        const { error } = await supabase.auth.signOut();
+        if (error) throw error;
+      }
+    } catch (error) {
+      status.textContent = normalizeAuthError(error);
+      return;
+    }
+
+    await applyAuthSession(null);
     state.profile = null;
     state.userEntry = null;
     state.result = null;
     state.lifts = { bodyweight: 0, bench: 0, squat: 0, deadlift: 0, ohp: 0 };
-    document.getElementById('authStatus').textContent = '';
+    status.textContent = '';
     document.getElementById('authPassword').value = '';
     document.getElementById('shareMsg').textContent = '';
     setAuthUi();
     renderHistory();
-    await refreshLiveLeaderboard();
   }
 
   function bind() {
@@ -1063,6 +1167,19 @@
     document.getElementById('authForm').addEventListener('submit', handleAuthSubmit);
     document.getElementById('authSignUpBtn').addEventListener('click', handleAuthSignUp);
     document.getElementById('signOutBtn').addEventListener('click', handleSignOut);
+
+    document.getElementById('passwordToggle')?.addEventListener('click', () => {
+      const input = document.getElementById('authPassword');
+      const toggle = document.getElementById('passwordToggle');
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      toggle.setAttribute('aria-pressed', String(show));
+      toggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+      toggle.classList.toggle('showing', show);
+    });
+
+    document.getElementById('googleSignInBtn')?.addEventListener('click', () => signInWithProvider('google'));
+    document.getElementById('facebookSignInBtn')?.addEventListener('click', () => signInWithProvider('facebook'));
 
     // leaderboard filters
     ['filterLift', 'filterTier', 'searchName'].forEach(id => {
@@ -1301,6 +1418,7 @@
       authUser = data?.session?.user || null;
       setAuthUi();
       if (authUser) {
+        await ensureProfileRow(authUser).catch(() => {});
         await loadAuthProfile().catch(() => {});
         await loadSupabaseHistory().catch(() => {});
       }
@@ -1315,13 +1433,9 @@
     animateCounters();
 
     supabase?.auth?.onAuthStateChange?.((_event, session) => {
-      authUser = session?.user || null;
-      setAuthUi();
-      if (authUser) {
-        loadAuthProfile().catch(() => {});
-        loadSupabaseHistory().catch(() => {});
-      }
-      refreshLiveLeaderboard().catch(() => refreshBoards());
+      applyAuthSession(session).catch((error) => {
+        document.getElementById('authStatus').textContent = normalizeAuthError(error);
+      });
     });
   }
 

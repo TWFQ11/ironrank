@@ -27,6 +27,32 @@ The SQL enables Row-Level Security:
 
 In **Authentication → Providers → Email**, enable email/password sign-in.
 
+### Google OAuth
+
+1. Open Google Cloud Console and create or select a project.
+2. Create OAuth 2.0 credentials for a Web application.
+3. Copy the Google Client ID and Client Secret.
+4. In Supabase, open **Authentication → Providers → Google**.
+5. Enable Google and paste the Client ID and Client Secret.
+6. Copy the Supabase Callback URL shown in the provider panel.
+7. In Google Cloud, add that exact Supabase Callback URL as an authorized redirect URI.
+8. Add these Redirect URLs in Supabase **Authentication → URL Configuration**:
+   - `http://localhost:5500/`
+   - `https://twfq11.github.io/ironrank/`
+
+### Facebook OAuth
+
+1. Open Meta for Developers and create or select an app.
+2. Add Facebook Login and use the Web OAuth setup.
+3. Copy the Facebook App ID and App Secret.
+4. In Supabase, open **Authentication → Providers → Facebook**.
+5. Enable Facebook and paste the App ID and App Secret.
+6. Copy the Supabase Callback URL shown in the provider panel.
+7. In Facebook Login settings, add that exact callback URL as a valid OAuth redirect URI.
+8. Add these Redirect URLs in Supabase **Authentication → URL Configuration**:
+   - `http://localhost:5500/`
+   - `https://twfq11.github.io/ironrank/`
+
 For local testing, add the local origin in **Authentication → URL Configuration**:
 
 - `http://localhost:5500`
@@ -96,7 +122,20 @@ http://localhost:5500
 
 Without a Supabase URL/key, visitors remain in Demo Mode and use browser-local profile storage.
 
-## 7. Test
+## 7. Remove fake or seeded data
+
+Run this only when you intentionally want to empty the leaderboard and lift history:
+
+```sql
+begin;
+delete from public.lift_logs;
+delete from public.profiles;
+commit;
+```
+
+This does not delete Supabase authentication users. It removes only public leaderboard profiles and lift-history rows.
+
+## 8. Test
 
 1. Sign up with an email and password.
 2. Confirm email only if Supabase email confirmation is enabled.

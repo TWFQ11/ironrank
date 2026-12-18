@@ -729,6 +729,20 @@ main { position: relative; z-index: 1; }
 .auth-form { display: grid; gap: 16px; margin-block-start: 24px; }
 .auth-status { min-block-size: 20px; color: var(--muted); font-size: 12px; }
 .auth-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.oauth-actions { display: grid; gap: 10px; }
+.oauth-btn { min-block-size: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; border: 1px solid var(--line-strong); background: #101318; color: var(--text); font-size: 12px; font-weight: 700; }
+.oauth-btn:hover { border-color: #697280; background: #171b22; }
+.oauth-icon { inline-size: 26px; block-size: 26px; display: grid; place-items: center; border-radius: 50%; font-family: Arial, sans-serif; font-size: 15px; font-weight: 800; }
+.oauth-google .oauth-icon { background: var(--text); color: #1a73e8; }
+.oauth-facebook .oauth-icon { background: #1877f2; color: white; }
+.password-input-wrap { position: relative; }
+.password-input-wrap input { padding-inline-end: 48px; }
+.password-toggle { position: absolute; inset-inline-end: 6px; inline-size: 40px; block-size: 40px; display: grid; place-items: center; border: 0; background: transparent; color: var(--muted); }
+.password-toggle:hover { color: var(--text); }
+.password-toggle svg { inline-size: 20px; block-size: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+.password-toggle .eye-off { display: none; }
+.password-toggle.showing .eye-open { display: none; }
+.password-toggle.showing .eye-off { display: block; }
 .nav-link-auth { border-color: rgb(101 221 235 / 30%); color: var(--diamond); }
 
 /* Footer and reveal states */
