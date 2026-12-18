@@ -921,10 +921,10 @@
     if (message.includes('fetch') || message.includes('network')) return 'Network error. Check your connection and try again.';
     if (message.includes('missing') || message.includes('supabase')) return 'Supabase is not configured correctly.';
     if (message.includes('unsupported provider') || message.includes('provider is not enabled') || message.includes('provider not enabled')) {
-      return 'This sign-in method is not enabled. Please enable Google/Facebook in Supabase Auth settings.';
+      return 'Google sign-in is not enabled. Please enable Google in Supabase Auth settings.';
     }
     if (message.includes('oauth') && message.includes('not enabled')) {
-      return 'OAuth provider not configured. Enable Google/Facebook in Supabase Auth settings.';
+      return 'Google sign-in is not configured. Enable Google in Supabase Auth settings.';
     }
     if (message.includes('redirect')) return 'Redirect URL mismatch. Check Supabase Auth URL configuration.';
     return error?.message || 'Could not complete authentication. Please try again.';
@@ -1075,22 +1075,20 @@
     }
 
     const status = document.getElementById('authStatus');
-    const button = provider === 'google'
-      ? document.getElementById('googleSignInBtn')
-      : document.getElementById('facebookSignInBtn');
+    const button = document.getElementById('googleSignInBtn');
     button.disabled = true;
-    status.textContent = `Connecting to ${provider === 'google' ? 'Google' : 'Facebook'}…`;
+    status.textContent = 'Connecting to Google…';
 
     try {
       const redirectTo = window.location.origin + window.location.pathname;
       const { error } = await supabase.auth.signInWithOAuth({
-        provider,
+        provider: 'google',
         options: { redirectTo },
       });
       if (error) throw error;
-      console.log(`[IronRank] OAuth redirect initiated for ${provider}`);
+      console.log('[IronRank] Google OAuth redirect initiated');
     } catch (error) {
-      console.error(`[IronRank] OAuth error for ${provider}:`, error);
+      console.error('[IronRank] Google OAuth error:', error);
       status.textContent = normalizeAuthError(error);
     } finally {
       button.disabled = false;
@@ -1211,7 +1209,6 @@
     });
 
     document.getElementById('googleSignInBtn')?.addEventListener('click', () => signInWithProvider('google'));
-    document.getElementById('facebookSignInBtn')?.addEventListener('click', () => signInWithProvider('facebook'));
 
     // leaderboard filters
     ['filterLift', 'filterTier', 'searchName'].forEach(id => {

@@ -40,19 +40,6 @@ In **Authentication → Providers → Email**, enable email/password sign-in.
    - `http://localhost:5500/`
    - `https://twfq11.github.io/ironrank/`
 
-### Facebook OAuth
-
-1. Open Meta for Developers and create or select an app.
-2. Add Facebook Login and use the Web OAuth setup.
-3. Copy the Facebook App ID and App Secret.
-4. In Supabase, open **Authentication → Providers → Facebook**.
-5. Enable Facebook and paste the App ID and App Secret.
-6. Copy the Supabase Callback URL shown in the provider panel.
-7. In Facebook Login settings, add that exact callback URL as a valid OAuth redirect URI.
-8. Add these Redirect URLs in Supabase **Authentication → URL Configuration**:
-   - `http://localhost:5500/`
-   - `https://twfq11.github.io/ironrank/`
-
 For local testing, add the local origin in **Authentication → URL Configuration**:
 
 - `http://localhost:5500`

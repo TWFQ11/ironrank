@@ -738,7 +738,6 @@ main { position: relative; z-index: 1; }
 .oauth-btn:hover { border-color: #697280; background: #171b22; }
 .oauth-icon { inline-size: 26px; block-size: 26px; display: grid; place-items: center; border-radius: 50%; font-family: Arial, sans-serif; font-size: 15px; font-weight: 800; }
 .oauth-google .oauth-icon { background: var(--text); color: #1a73e8; }
-.oauth-facebook .oauth-icon { background: #1877f2; color: white; }
 .auth-spinner { inline-size: 14px; block-size: 14px; display: none; border: 2px solid rgb(17 19 24 / 35%); border-block-start-color: #111318; border-radius: 50%; animation: spin .7s linear infinite; }
 .auth-actions .btn.loading { pointer-events: none; }
 .auth-actions .btn.loading .auth-spinner { display: inline-block; }
