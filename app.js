@@ -914,14 +914,19 @@
   }
 
   function normalizeAuthError(error) {
-    const message = String(error?.message || '').toLower
-      ? String(error?.message || '').toLowerCase()
-      : '';
+    const message = String(error?.message || '').toLowerCase();
     if (message.includes('invalid login credentials')) return 'Email or password is incorrect.';
     if (message.includes('email not confirmed')) return 'Please confirm your email before signing in.';
     if (message.includes('rate limit')) return 'Too many attempts. Wait a moment and try again.';
     if (message.includes('fetch') || message.includes('network')) return 'Network error. Check your connection and try again.';
     if (message.includes('missing') || message.includes('supabase')) return 'Supabase is not configured correctly.';
+    if (message.includes('unsupported provider') || message.includes('provider is not enabled') || message.includes('provider not enabled')) {
+      return 'This sign-in method is not enabled. Please enable Google/Facebook in Supabase Auth settings.';
+    }
+    if (message.includes('oauth') && message.includes('not enabled')) {
+      return 'OAuth provider not configured. Enable Google/Facebook in Supabase Auth settings.';
+    }
+    if (message.includes('redirect')) return 'Redirect URL mismatch. Check Supabase Auth URL configuration.';
     return error?.message || 'Could not complete authentication. Please try again.';
   }
 
@@ -1083,7 +1088,9 @@
         options: { redirectTo },
       });
       if (error) throw error;
+      console.log(`[IronRank] OAuth redirect initiated for ${provider}`);
     } catch (error) {
+      console.error(`[IronRank] OAuth error for ${provider}:`, error);
       status.textContent = normalizeAuthError(error);
     } finally {
       button.disabled = false;
