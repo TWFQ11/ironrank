@@ -18,6 +18,9 @@ node_modules/
 # Supabase local secrets
 supabase/.temp/
 
+# Netlify local state
+.netlify/
+
 # OS/editor artifacts
 .DS_Store
 Thumbs.db
