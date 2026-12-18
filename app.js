@@ -60,6 +60,20 @@
   let supabase = null;
   let authUser = null;
 
+  async function calculateServerRank(inputKg, sex) {
+    if (!supabase) return null;
+    const { data, error } = await supabase.rpc('ironrank_calculate', {
+      p_bodyweight_kg: inputKg.bodyweight,
+      p_bench_kg: inputKg.bench,
+      p_squat_kg: inputKg.squat,
+      p_deadlift_kg: inputKg.deadlift,
+      p_ohp_kg: inputKg.ohp,
+      p_sex: sex,
+    });
+    if (error) throw error;
+    return Array.isArray(data) ? data[0] : data;
+  }
+
   function getSupabaseConfig() {
     const config = window.IRONRANK_CONFIG || {};
     return {
@@ -669,6 +683,9 @@
       state.userEntry = buildUserEntry();
 
       if (authUser && supabase) {
+        const serverRank = await calculateServerRank(state.lifts, state.sex);
+        if (!serverRank) throw new Error('IronRank ranking function returned no result');
+
         const row = {
           user_id: authUser.id,
           display_name: handle,
@@ -679,10 +696,10 @@
           squat_kg: state.lifts.squat,
           deadlift_kg: state.lifts.deadlift,
           ohp_kg: state.lifts.ohp,
-          total_kg: state.result.totalLifted,
-          relative_ratio: state.result.totalRatio,
-          ironrank_score: state.result.overall,
-          tier: state.result.tier.name,
+          total_kg: serverRank.total_kg,
+          relative_ratio: serverRank.relative_ratio,
+          ironrank_score: serverRank.ironrank_score,
+          tier: serverRank.tier,
           verification_status: 'unverified',
           updated_at: entry.timestamp,
         };
@@ -697,8 +714,8 @@
           squat_kg: state.lifts.squat,
           deadlift_kg: state.lifts.deadlift,
           ohp_kg: state.lifts.ohp,
-          ironrank_score: state.result.overall,
-          tier: state.result.tier.name,
+          ironrank_score: serverRank.ironrank_score,
+          tier: serverRank.tier,
           logged_at: entry.timestamp,
         });
         if (logWrite.error) throw logWrite.error;
@@ -1026,7 +1043,12 @@
       setTimeout(() => { if (msg.textContent) msg.textContent = ''; }, 3500);
     });
 
-    document.getElementById('clearHistoryBtn').addEventListener('click', deleteHistory);
+    document.getElementById('clearHistoryBtn').addEventListener('click', () => {
+      deleteHistory().catch(() => {
+        const msg = document.getElementById('shareMsg');
+        if (msg) msg.textContent = 'Could not clear the remote lift history.';
+      });
+    });
 
     // auth dialog
     const authDialog = document.getElementById('authDialog');
@@ -1205,7 +1227,12 @@
       deleteButton.className = 'history-delete';
       deleteButton.textContent = 'Delete';
       deleteButton.setAttribute('aria-label', `Delete saved lift entry from ${date}`);
-      deleteButton.addEventListener('click', () => deleteHistoryEntry(String(entry.id || '')));
+      deleteButton.addEventListener('click', () => {
+        deleteHistoryEntry(String(entry.id || '')).catch(() => {
+          const msg = document.getElementById('shareMsg');
+          if (msg) msg.textContent = 'Could not delete that remote lift log.';
+        });
+      });
       head.append(title, deleteButton);
 
       const lifts = document.createElement('div');
@@ -1224,20 +1251,41 @@
     });
   }
 
-  function deleteHistoryEntry(id) {
+  async function deleteHistoryEntry(id) {
     if (!state.profile?.history) return;
-    state.profile.history = state.profile.history.filter((entry) => entry.id !== id);
-    state.profile.updatedAt = new Date().toISOString();
-    localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(state.profile));
-    renderHistory();
+
+    if (authUser && supabase) {
+      const { error } = await supabase
+        .from('lift_logs')
+        .delete()
+        .eq('id', id)
+        .eq('user_id', authUser.id);
+      if (error) throw error;
+      await loadSupabaseHistory();
+    } else {
+      state.profile.history = state.profile.history.filter((entry) => entry.id !== id);
+      state.profile.updatedAt = new Date().toISOString();
+      localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(state.profile));
+      renderHistory();
+    }
   }
 
-  function deleteHistory() {
+  async function deleteHistory() {
     if (!state.profile) return;
-    state.profile.history = [];
-    state.profile.updatedAt = new Date().toISOString();
-    localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(state.profile));
-    renderHistory();
+
+    if (authUser && supabase) {
+      const { error } = await supabase
+        .from('lift_logs')
+        .delete()
+        .eq('user_id', authUser.id);
+      if (error) throw error;
+      await loadSupabaseHistory();
+    } else {
+      state.profile.history = [];
+      state.profile.updatedAt = new Date().toISOString();
+      localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(state.profile));
+      renderHistory();
+    }
   }
 
   async function init() {
